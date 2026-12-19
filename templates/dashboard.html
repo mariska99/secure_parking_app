@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Catatan Kendaraan Masuk — Secure Parking{% endblock %}
+
+{% block content %}
+<div class="stats-row">
+  <div class="card">
+    <div class="stat-label">Total Kendaraan Tercatat</div>
+    <div class="stat-value">{{ total_parkings }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Sedang Parkir (MASUK)</div>
+    <div class="stat-value" style="color: var(--warning);">{{ active_parkings }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Sudah Checkout (SELESAI)</div>
+    <div class="stat-value" style="color: var(--primary);">{{ finished_parkings }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Pendapatan</div>
+    <div class="stat-value" style="color: var(--accent);">Rp{{ "{:,}".format(total_revenue).replace(",", ".") }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Kolom Kiri: Form Catat Kendaraan Masuk (POST /parkings) -->
+  <section class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+      <h2 style="margin-bottom:0;">Catat Kendaraan Masuk</h2>
+      <span class="code-chip">POST /parkings</span>
+    </div>
+
+    {% if current_role == 'ADMIN' %}
+    <p class="muted" style="margin-bottom: 1rem;">
+      Input kendaraan masuk ke sistem parkir dengan validasi plat nomor, golongan tarif, dan audit log otomatis.
+    </p>
+
+    <form method="POST" action="{{ url_for('create_parking') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="form-group">
+        <label for="plat_nomor">Nomor Polisi / Plat Nomor</label>
+        <input id="plat_nomor" name="plat_nomor" type="text" required minlength="3" maxlength="15" placeholder="Contoh: B 1234 XYZ" />
+      </div>
+
+      <div class="form-group">
+        <label for="jenis_kendaraan">Jenis Kendaraan</label>
+        <select id="jenis_kendaraan" name="jenis_kendaraan" onchange="syncTarif()">
+          <option value="Mobil">Mobil (Rp3.000/jam)</option>
+          <option value="Motor">Motor (Rp2.000/jam)</option>
+          <option value="Truk">Truk (Rp6.000/jam)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="jam_masuk">Jam Masuk (HH:MM)</label>
+        <input id="jam_masuk" name="jam_masuk" type="text" value="{{ default_jam_masuk }}" placeholder="08:00" />
+      </div>
+
+      <div class="form-group">
+        <label for="tarif_per_jam">Tarif per Jam (Rp)</label>
+        <input id="tarif_per_jam" name="tarif_per_jam" type="number" min="1" max="1000000" value="3000" required />
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%;">
+        Simpan Kendaraan Masuk (POST /parkings)
+      </button>
+    </form>
+    {% else %}
+    <div class="flash flash-info" style="margin-bottom: 0.75rem;">
+      <strong>Mode Least Privilege (USER):</strong> Anda hanya memiliki hak akses <strong>Read / View Data</strong>.
+      Penambahan catatan kendaraan masuk (<code>POST /parkings</code>), ubah data, dan hapus data khusus role <strong>ADMIN</strong>.
+    </div>
+    <p class="muted">
+      Setiap percobaan akses fitur admin oleh role <code>USER</code> akan ditolak dengan status
+      <code>403 ACCESS DENIED</code> dan dicatat ke <em>Audit Log</em>.
+    </p>
+    {% endif %}
+  </section>
+
+  <!-- Kolom Kanan: Daftar Catatan Kendaraan Masuk -->
+  <section class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+      <h2 style="margin-bottom:0;">Daftar Catatan Kendaraan Masuk</h2>
+      <span class="code-chip">GET /parkings</span>
+    </div>
+
+    <form method="GET" action="{{ url_for('dashboard') }}" class="filter-row">
+      <input type="text" name="q" value="{{ search_query }}" placeholder="Cari plat nomor / petugas..." />
+      <select name="jenis">
+        <option value="">Semua Jenis</option>
+        <option value="Mobil" {% if jenis_filter == 'Mobil' %}selected{% endif %}>Mobil</option>
+        <option value="Motor" {% if jenis_filter == 'Motor' %}selected{% endif %}>Motor</option>
+        <option value="Truk" {% if jenis_filter == 'Truk' %}selected{% endif %}>Truk</option>
+      </select>
+      <select name="status">
+        <option value="">Semua Status</option>
+        <option value="MASUK" {% if status_filter == 'MASUK' %}selected{% endif %}>MASUK</option>
+        <option value="SELESAI" {% if status_filter == 'SELESAI' %}selected{% endif %}>SELESAI</option>
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm">Reset</a>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Plat Nomor</th>
+            <th>Jenis</th>
+            <th>Masuk</th>
+            <th>Keluar</th>
+            <th>Tarif/Jam</th>
+            <th>Status / Total</th>
+            <th>Petugas</th>
+            {% if current_role == 'ADMIN' %}
+            <th>Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in parkings %}
+          <tr>
+            <td>#{{ p.id }}</td>
+            <td><strong>{{ p.plat_nomor }}</strong></td>
+            <td>{{ p.jenis_kendaraan }}</td>
+            <td><span class="code-chip">{{ p.jam_masuk }}</span></td>
+            <td>{{ p.jam_keluar or '-' }}</td>
+            <td>Rp{{ "{:,}".format(p.tarif_per_jam).replace(",", ".") }}</td>
+            <td>
+              {% if p.status == 'SELESAI' %}
+                <span class="badge-selesai">SELESAI</span><br />
+                <span class="muted">Rp{{ "{:,}".format(p.total_biaya).replace(",", ".") }} ({{ p.lama_parkir }} jam)</span>
+              {% else %}
+                <span class="badge-masuk">MASUK</span>
+              {% endif %}
+            </td>
+            <td class="muted">{{ p.created_by }}</td>
+            {% if current_role == 'ADMIN' %}
+            <td>
+              <div class="inline-actions">
+                {% if p.status == 'MASUK' %}
+                <form method="POST" action="{{ url_for('calculate_parking_bill', parking_id=p.id) }}" class="inline-actions">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="number" name="lama_parkir" value="3" min="0.5" step="0.5" style="width:62px; padding:0.28rem 0.4rem; font-size:0.78rem;" title="Lama parkir (jam)" />
+                  <button type="submit" class="btn btn-primary btn-sm">Checkout</button>
+                </form>
+                {% endif %}
+                <form method="POST" action="{{ url_for('delete_parking', parking_id=p.id) }}" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                </form>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" class="muted">Belum ada catatan kendaraan masuk yang sesuai filter.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+  function syncTarif() {
+    const rates = { Mobil: 3000, Motor: 2000, Truk: 6000 };
+    const jenis = document.getElementById("jenis_kendaraan").value;
+    document.getElementById("tarif_per_jam").value = rates[jenis] || 3000;
+  }
+</script>
+{% endblock %}

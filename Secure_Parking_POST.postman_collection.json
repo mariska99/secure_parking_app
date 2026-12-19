@@ -1,0 +1,123 @@
+{
+  "info": {
+    "name": "Secure Parking Check-In (POST /parkings) - Security & RBAC",
+    "description": "Koleksi pengujian REST API Catat Kendaraan Masuk (POST /parkings) dengan Authentication, RBAC (ADMIN vs USER), Input Validation, dan Container Healthcheck.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. HEALTH - Cek Container & Service",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:5003/health",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "5003",
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "2. UNAUTHORIZED - POST /parkings Tanpa Login (Harus 401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"plat_nomor\": \"B 1234 XYZ\",\n  \"jenis_kendaraan\": \"Mobil\",\n  \"jam_masuk\": \"08:00\",\n  \"tarif_per_jam\": 3000\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:5003/parkings",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "5003",
+          "path": ["parkings"]
+        }
+      }
+    },
+    {
+      "name": "3. FORBIDDEN - POST /parkings Sebagai USER (Harus 403 ACCESS DENIED)",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "user", "type": "string" },
+            { "key": "password", "value": "ParkirUser!2026", "type": "string" }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"plat_nomor\": \"B 7777 USR\",\n  \"jenis_kendaraan\": \"Mobil\",\n  \"jam_masuk\": \"08:00\",\n  \"tarif_per_jam\": 3000\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:5003/parkings",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "5003",
+          "path": ["parkings"]
+        }
+      }
+    },
+    {
+      "name": "4. ADMIN - POST /parkings Catat Kendaraan Masuk (201 Created)",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "admin", "type": "string" },
+            { "key": "password", "value": "ParkirAdmin!2026", "type": "string" }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"plat_nomor\": \"B 1234 XYZ\",\n  \"jenis_kendaraan\": \"Mobil\",\n  \"jam_masuk\": \"08:00\",\n  \"tarif_per_jam\": 3000\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:5003/parkings",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "5003",
+          "path": ["parkings"]
+        }
+      }
+    },
+    {
+      "name": "5. USER/ADMIN - GET /parkings Lihat Daftar Kendaraan Masuk (200 OK)",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "user", "type": "string" },
+            { "key": "password", "value": "ParkirUser!2026", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "http://127.0.0.1:5003/parkings",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "5003",
+          "path": ["parkings"]
+        }
+      }
+    }
+  ]
+}

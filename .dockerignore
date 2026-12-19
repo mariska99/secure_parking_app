@@ -1,0 +1,26 @@
+# Cache & Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Secret & environment files (jangan pernah masuk ke Docker image!)
+.env
+.env.*
+!.env.example
+
+# Database lokal & data sementara
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Git, IDE, pengujian, dan dokumentasi
+.git/
+.gitignore
+.vscode/
+.idea/
+test_security.py
+*.md
+*.json
+*.bat

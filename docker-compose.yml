@@ -1,0 +1,15 @@
+services:
+  secure-parking:
+    build: .
+    image: secure-parking:1.0
+    container_name: secure-parking-app
+    ports:
+      - "5003:5000"
+    env_file:
+      - .env
+    environment:
+      - FLASK_PORT=5000
+      - DATABASE_PATH=/app/data/parking.db
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
